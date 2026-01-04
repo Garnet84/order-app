@@ -107,6 +107,33 @@ function App() {
     })
   }
 
+  // 장바구니 아이템 삭제
+  const removeFromCart = (itemId) => {
+    setCart(prevCart => prevCart.filter(item => item.id !== itemId))
+  }
+
+  // 장바구니 아이템 수량 변경
+  const updateCartQuantity = (itemId, newQuantity) => {
+    if (newQuantity < 1) {
+      removeFromCart(itemId)
+      return
+    }
+    
+    setCart(prevCart =>
+      prevCart.map(item => {
+        if (item.id === itemId) {
+          const optionPrice = item.selectedOptions.reduce((optSum, opt) => optSum + opt.price, 0)
+          return {
+            ...item,
+            quantity: newQuantity,
+            totalPrice: (item.basePrice + optionPrice) * newQuantity
+          }
+        }
+        return item
+      })
+    )
+  }
+
   // 총액 계산
   const calculateTotal = () => {
     return cart.reduce((sum, item) => {
@@ -137,9 +164,17 @@ function App() {
     }
 
     // localStorage에 주문 저장
-    const existingOrders = JSON.parse(localStorage.getItem('orders') || '[]')
-    existingOrders.push(orderData)
-    localStorage.setItem('orders', JSON.stringify(existingOrders))
+    try {
+      const existingOrders = JSON.parse(localStorage.getItem('orders') || '[]')
+      existingOrders.push(orderData)
+      localStorage.setItem('orders', JSON.stringify(existingOrders))
+      // 커스텀 이벤트 발생 (같은 탭에서 감지)
+      window.dispatchEvent(new Event('ordersUpdated'))
+    } catch (error) {
+      console.error('주문 저장 실패:', error)
+      alert('주문 저장에 실패했습니다. 다시 시도해주세요.')
+      return
+    }
 
     // 주문 완료 알림
     alert(`주문이 완료되었습니다!\n총 금액: ${calculateTotal().toLocaleString()}원`)
@@ -167,6 +202,8 @@ function App() {
         cart={cart}
         total={calculateTotal()}
         onOrder={handleOrder}
+        onRemoveItem={removeFromCart}
+        onUpdateQuantity={updateCartQuantity}
       />
     </div>
   )

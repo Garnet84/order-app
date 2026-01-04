@@ -11,6 +11,11 @@ function AdminDashboard({ statistics }) {
         </div>
         <div className="stat-divider">/</div>
         <div className="stat-item">
+          <span className="stat-label">대기 중</span>
+          <span className="stat-value">{statistics.pendingOrders}</span>
+        </div>
+        <div className="stat-divider">/</div>
+        <div className="stat-item">
           <span className="stat-label">주문 접수</span>
           <span className="stat-value">{statistics.receivedOrders}</span>
         </div>

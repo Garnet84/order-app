@@ -49,3 +49,5 @@ function InventoryStatus({ inventory, onUpdateInventory }) {
 
 export default InventoryStatus
 
+
+

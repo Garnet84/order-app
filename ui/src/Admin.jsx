@@ -5,12 +5,23 @@ import AdminDashboard from './components/AdminDashboard'
 import InventoryStatus from './components/InventoryStatus'
 import OrderStatus from './components/OrderStatus'
 
-// 임시 재고 데이터
-const initialInventory = [
-  { id: 1, menuName: '아메리카노(ICE)', stock: 10 },
-  { id: 2, menuName: '아메리카노(HOT)', stock: 10 },
-  { id: 3, menuName: '카페라떼', stock: 10 }
-]
+// 재고 데이터 로드
+const loadInventoryFromStorage = () => {
+  try {
+    const storedInventory = localStorage.getItem('inventory')
+    if (storedInventory) {
+      return JSON.parse(storedInventory)
+    }
+  } catch (error) {
+    console.error('재고 데이터 로드 실패:', error)
+  }
+  // 기본값
+  return [
+    { id: 1, menuName: '아메리카노(ICE)', stock: 10 },
+    { id: 2, menuName: '아메리카노(HOT)', stock: 10 },
+    { id: 3, menuName: '카페라떼', stock: 10 }
+  ]
+}
 
 // localStorage에서 주문 데이터 로드
 const loadOrdersFromStorage = () => {
@@ -31,28 +42,54 @@ const loadOrdersFromStorage = () => {
 }
 
 function Admin() {
-  const [inventory, setInventory] = useState(initialInventory)
+  const [inventory, setInventory] = useState(loadInventoryFromStorage)
   const [orders, setOrders] = useState(loadOrdersFromStorage)
 
-  // localStorage에서 주문 데이터를 주기적으로 확인
+  // localStorage 변경 감지 (storage 이벤트 사용)
   useEffect(() => {
-    const checkForNewOrders = () => {
-      const storedOrders = loadOrdersFromStorage()
-      setOrders(storedOrders)
+    const handleStorageChange = (e) => {
+      if (e.key === 'orders') {
+        const storedOrders = loadOrdersFromStorage()
+        setOrders(storedOrders)
+      }
     }
 
     // 초기 로드
-    checkForNewOrders()
+    setOrders(loadOrdersFromStorage())
 
-    // 주기적으로 확인 (1초마다)
-    const interval = setInterval(checkForNewOrders, 1000)
+    // storage 이벤트 리스너 등록 (다른 탭에서 변경 시 감지)
+    window.addEventListener('storage', handleStorageChange)
 
-    return () => clearInterval(interval)
+    // 같은 탭에서의 변경 감지를 위한 커스텀 이벤트
+    const handleCustomStorageChange = () => {
+      const storedOrders = loadOrdersFromStorage()
+      setOrders(storedOrders)
+    }
+    window.addEventListener('ordersUpdated', handleCustomStorageChange)
+
+    // 주기적으로 확인 (폴백, 2초마다)
+    const interval = setInterval(() => {
+      const storedOrders = loadOrdersFromStorage()
+      setOrders(prev => {
+        // 주문 수가 다르면 업데이트
+        if (storedOrders.length !== prev.length) {
+          return storedOrders
+        }
+        return prev
+      })
+    }, 2000)
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange)
+      window.removeEventListener('ordersUpdated', handleCustomStorageChange)
+      clearInterval(interval)
+    }
   }, [])
 
-  // 통계 계산
+  // 통계 계산 (pending 상태도 포함)
   const statistics = {
     totalOrders: orders.length,
+    pendingOrders: orders.filter(o => o.status === 'pending').length,
     receivedOrders: orders.filter(o => o.status === 'received').length,
     inProductionOrders: orders.filter(o => o.status === 'in_production').length,
     completedOrders: orders.filter(o => o.status === 'completed').length
@@ -60,13 +97,20 @@ function Admin() {
 
   // 재고 수정
   const updateInventory = (menuId, change) => {
-    setInventory(prev => 
-      prev.map(item => 
+    setInventory(prev => {
+      const updated = prev.map(item => 
         item.id === menuId 
           ? { ...item, stock: Math.max(0, item.stock + change) }
           : item
       )
-    )
+      // localStorage에 저장
+      try {
+        localStorage.setItem('inventory', JSON.stringify(updated))
+      } catch (error) {
+        console.error('재고 데이터 저장 실패:', error)
+      }
+      return updated
+    })
   }
 
   // 주문 상태 변경
