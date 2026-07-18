@@ -3,7 +3,7 @@ import { MENUS, sameOptions } from '../data/menus'
 import MenuCard from '../components/MenuCard'
 import Cart from '../components/Cart'
 
-function OrderPage() {
+function OrderPage({ onSubmitOrder }) {
   const [cart, setCart] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -35,8 +35,11 @@ function OrderPage() {
 
     setIsSubmitting(true)
     try {
-      // API 연동 전까지 로컬에서 주문 완료 처리
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      const result = onSubmitOrder(cart)
+      if (!result.ok) {
+        alert(result.message)
+        return
+      }
       alert('주문이 완료되었습니다.')
       setCart([])
     } catch {
