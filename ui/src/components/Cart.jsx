@@ -1,17 +1,16 @@
 import { formatPrice } from '../data/menus'
+import { formatCartLabel, getCartTotal } from '../utils/cart'
 
-function formatCartLabel(item) {
-  if (item.options.length === 0) {
-    return `${item.name} X ${item.quantity}`
-  }
-  return `${item.name} (${item.options.join(', ')}) X ${item.quantity}`
-}
-
-function Cart({ items, onOrder, isSubmitting }) {
-  const totalAmount = items.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity,
-    0,
-  )
+function Cart({
+  items,
+  onOrder,
+  isSubmitting,
+  onIncrease,
+  onDecrease,
+  onRemove,
+  canIncrease,
+}) {
+  const totalAmount = getCartTotal(items)
 
   return (
     <section className="cart">
@@ -22,8 +21,41 @@ function Cart({ items, onOrder, isSubmitting }) {
       ) : (
         <ul className="cart-list">
           {items.map((item) => (
-            <li key={`${item.menuId}-${item.options.join(',')}`} className="cart-item">
-              <span className="cart-item-label">{formatCartLabel(item)}</span>
+            <li
+              key={`${item.menuId}-${item.options.join(',')}`}
+              className="cart-item"
+            >
+              <div className="cart-item-main">
+                <span className="cart-item-label">{formatCartLabel(item)}</span>
+                <div className="cart-item-controls">
+                  <button
+                    type="button"
+                    className="btn-cart-qty"
+                    onClick={() => onDecrease(item)}
+                    aria-label="수량 감소"
+                  >
+                    -
+                  </button>
+                  <span className="cart-item-qty">{item.quantity}</span>
+                  <button
+                    type="button"
+                    className="btn-cart-qty"
+                    onClick={() => onIncrease(item)}
+                    disabled={!canIncrease(item)}
+                    aria-label="수량 증가"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-cart-remove"
+                    onClick={() => onRemove(item)}
+                    aria-label="삭제"
+                  >
+                    삭제
+                  </button>
+                </div>
+              </div>
               <span className="cart-item-price">
                 {formatPrice(item.unitPrice * item.quantity)}
               </span>

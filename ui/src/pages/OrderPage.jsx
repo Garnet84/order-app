@@ -1,35 +1,55 @@
 import { useState } from 'react'
-import { MENUS, sameOptions } from '../data/menus'
+import { MENUS } from '../data/menus'
 import MenuCard from '../components/MenuCard'
 import Cart from '../components/Cart'
+import {
+  mergeCartItem,
+  removeCartItem,
+  updateCartQuantity,
+} from '../utils/cart'
+import { getRemainingStock } from '../utils/order'
 
-function OrderPage({ onSubmitOrder }) {
+function OrderPage({ inventory, onSubmitOrder, onNotify }) {
   const [cart, setCart] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleAdd(item) {
-    setCart((prev) => {
-      const index = prev.findIndex(
-        (cartItem) =>
-          cartItem.menuId === item.menuId &&
-          sameOptions(cartItem.options, item.options),
-      )
+    const remaining = getRemainingStock(inventory, cart, item.menuId)
+    if (remaining <= 0) {
+      onNotify('재고가 부족합니다.', 'error')
+      return
+    }
+    setCart((prev) => mergeCartItem(prev, item))
+  }
 
-      if (index === -1) {
-        return [...prev, item]
-      }
+  function handleIncrease(item) {
+    const remaining = getRemainingStock(inventory, cart, item.menuId)
+    if (remaining <= 0) {
+      onNotify('재고가 부족합니다.', 'error')
+      return
+    }
+    setCart((prev) =>
+      updateCartQuantity(prev, item.menuId, item.options, item.quantity + 1),
+    )
+  }
 
-      return prev.map((cartItem, i) =>
-        i === index
-          ? { ...cartItem, quantity: cartItem.quantity + 1 }
-          : cartItem,
-      )
-    })
+  function handleDecrease(item) {
+    setCart((prev) =>
+      updateCartQuantity(prev, item.menuId, item.options, item.quantity - 1),
+    )
+  }
+
+  function handleRemove(item) {
+    setCart((prev) => removeCartItem(prev, item.menuId, item.options))
+  }
+
+  function canIncrease(item) {
+    return getRemainingStock(inventory, cart, item.menuId) > 0
   }
 
   async function handleOrder() {
     if (cart.length === 0) {
-      alert('장바구니가 비어 있습니다. 메뉴를 담아 주세요.')
+      onNotify('장바구니가 비어 있습니다. 메뉴를 담아 주세요.', 'error')
       return
     }
 
@@ -37,13 +57,13 @@ function OrderPage({ onSubmitOrder }) {
     try {
       const result = onSubmitOrder(cart)
       if (!result.ok) {
-        alert(result.message)
+        onNotify(result.message, 'error')
         return
       }
-      alert('주문이 완료되었습니다.')
+      onNotify('주문이 완료되었습니다.', 'success')
       setCart([])
     } catch {
-      alert('주문에 실패했습니다. 다시 시도해 주세요.')
+      onNotify('주문에 실패했습니다. 다시 시도해 주세요.', 'error')
     } finally {
       setIsSubmitting(false)
     }
@@ -53,10 +73,23 @@ function OrderPage({ onSubmitOrder }) {
     <main className="order-page">
       <section className="menu-grid">
         {MENUS.map((menu) => (
-          <MenuCard key={menu.id} menu={menu} onAdd={handleAdd} />
+          <MenuCard
+            key={menu.id}
+            menu={menu}
+            remainingStock={getRemainingStock(inventory, cart, menu.id)}
+            onAdd={handleAdd}
+          />
         ))}
       </section>
-      <Cart items={cart} onOrder={handleOrder} isSubmitting={isSubmitting} />
+      <Cart
+        items={cart}
+        onOrder={handleOrder}
+        isSubmitting={isSubmitting}
+        onIncrease={handleIncrease}
+        onDecrease={handleDecrease}
+        onRemove={handleRemove}
+        canIncrease={canIncrease}
+      />
     </main>
   )
 }

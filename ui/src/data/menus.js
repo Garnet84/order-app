@@ -41,9 +41,3 @@ export const MENUS = [
 export function formatPrice(amount) {
   return `${amount.toLocaleString('ko-KR')}원`
 }
-
-export function sameOptions(a, b) {
-  const left = [...a].sort().join('|')
-  const right = [...b].sort().join('|')
-  return left === right
-}

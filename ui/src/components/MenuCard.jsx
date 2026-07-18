@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { formatPrice } from '../data/menus'
 
-function MenuCard({ menu, onAdd }) {
+function MenuCard({ menu, onAdd, remainingStock }) {
   const [selectedOptions, setSelectedOptions] = useState([])
+  const isSoldOut = remainingStock <= 0
 
   function toggleOption(optionName) {
     setSelectedOptions((prev) =>
@@ -13,6 +14,8 @@ function MenuCard({ menu, onAdd }) {
   }
 
   function handleAdd() {
+    if (isSoldOut) return
+
     const optionExtra = menu.options
       .filter((option) => selectedOptions.includes(option.name))
       .reduce((sum, option) => sum + option.price, 0)
@@ -28,8 +31,11 @@ function MenuCard({ menu, onAdd }) {
   }
 
   return (
-    <article className="menu-card">
-      <img className="menu-image" src={menu.image} alt={menu.name} />
+    <article className={`menu-card${isSoldOut ? ' sold-out' : ''}`}>
+      <div className="menu-image-wrap">
+        <img className="menu-image" src={menu.image} alt={menu.name} />
+        {isSoldOut && <span className="sold-out-badge">품절</span>}
+      </div>
       <h3 className="menu-name">{menu.name}</h3>
       <p className="menu-price">{formatPrice(menu.price)}</p>
       <p className="menu-description">{menu.description}</p>
@@ -40,6 +46,7 @@ function MenuCard({ menu, onAdd }) {
               type="checkbox"
               checked={selectedOptions.includes(option.name)}
               onChange={() => toggleOption(option.name)}
+              disabled={isSoldOut}
             />
             <span>
               {option.name} (+{formatPrice(option.price)})
@@ -47,8 +54,13 @@ function MenuCard({ menu, onAdd }) {
           </label>
         ))}
       </div>
-      <button type="button" className="btn-primary" onClick={handleAdd}>
-        담기
+      <button
+        type="button"
+        className="btn-primary"
+        onClick={handleAdd}
+        disabled={isSoldOut}
+      >
+        {isSoldOut ? '품절' : '담기'}
       </button>
     </article>
   )

@@ -1,8 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
+import Toast from './components/Toast'
 import OrderPage from './pages/OrderPage'
 import AdminPage from './pages/AdminPage'
-import { MENUS, formatPrice } from './data/menus'
+import { MENUS } from './data/menus'
+import {
+  createOrder,
+  deductInventory,
+  updateOrderStatus,
+  validateOrderStock,
+} from './utils/order'
 import './App.css'
 
 const INITIAL_INVENTORY = MENUS.map((menu) => ({
@@ -17,6 +24,20 @@ function App() {
   const [activePage, setActivePage] = useState('order')
   const [inventory, setInventory] = useState(INITIAL_INVENTORY)
   const [orders, setOrders] = useState([])
+  const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    }
+  }, [])
+
+  function showToast(message, type = 'info') {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ message, type })
+    toastTimer.current = setTimeout(() => setToast(null), 3000)
+  }
 
   function handleChangeStock(menuId, delta) {
     setInventory((prev) =>
@@ -28,58 +49,36 @@ function App() {
   }
 
   function handleSubmitOrder(cartItems) {
-    const required = {}
-    for (const item of cartItems) {
-      required[item.menuId] = (required[item.menuId] || 0) + item.quantity
+    const validation = validateOrderStock(cartItems, inventory)
+    if (!validation.ok) {
+      return validation
     }
 
-    for (const [menuId, quantity] of Object.entries(required)) {
-      const stockItem = inventory.find((item) => item.menuId === Number(menuId))
-      if (!stockItem || stockItem.stock < quantity) {
-        return {
-          ok: false,
-          message: `${stockItem?.name ?? '메뉴'} 재고가 부족합니다.`,
-        }
-      }
-    }
-
-    const totalAmount = cartItems.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0,
-    )
-
-    const newOrder = {
-      id: nextOrderId++,
-      createdAt: new Date().toISOString(),
-      status: 'accepted',
-      items: cartItems.map((item) => ({ ...item })),
-      totalAmount,
-    }
-
-    setInventory((prev) =>
-      prev.map((item) => {
-        const used = required[item.menuId] || 0
-        return used ? { ...item, stock: item.stock - used } : item
-      }),
-    )
+    const newOrder = createOrder(cartItems, nextOrderId++)
+    setInventory((prev) => deductInventory(prev, validation.required))
     setOrders((prev) => [newOrder, ...prev])
 
-    return { ok: true, totalAmount: formatPrice(totalAmount) }
+    return { ok: true }
   }
 
   function handleUpdateOrderStatus(orderId, nextStatus) {
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === orderId ? { ...order, status: nextStatus } : order,
-      ),
-    )
+    setOrders((prev) => updateOrderStatus(prev, orderId, nextStatus))
   }
 
   return (
     <div className="app">
       <Header activePage={activePage} onNavigate={setActivePage} />
+      <Toast
+        message={toast?.message}
+        type={toast?.type}
+        onClose={() => setToast(null)}
+      />
       {activePage === 'order' ? (
-        <OrderPage onSubmitOrder={handleSubmitOrder} />
+        <OrderPage
+          inventory={inventory}
+          onSubmitOrder={handleSubmitOrder}
+          onNotify={showToast}
+        />
       ) : (
         <AdminPage
           inventory={inventory}
