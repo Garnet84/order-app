@@ -1,68 +1,130 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import Toast from './components/Toast'
 import OrderPage from './pages/OrderPage'
 import AdminPage from './pages/AdminPage'
-import { MENUS } from './data/menus'
 import {
   createOrder,
-  deductInventory,
+  fetchMenus,
+  fetchOrders,
+  normalizeOrder,
+  updateMenuStock,
   updateOrderStatus,
-  validateOrderStock,
-} from './utils/order'
+} from './api/client'
 import './App.css'
 
-const INITIAL_INVENTORY = MENUS.map((menu) => ({
-  menuId: menu.id,
-  name: menu.name,
-  stock: 10,
-}))
-
-let nextOrderId = 1
+function toInventory(menus) {
+  return menus.map((menu) => ({
+    menuId: menu.id,
+    name: menu.name,
+    stock: menu.stock,
+  }))
+}
 
 function App() {
   const [activePage, setActivePage] = useState('order')
-  const [inventory, setInventory] = useState(INITIAL_INVENTORY)
+  const [menus, setMenus] = useState([])
+  const [inventory, setInventory] = useState([])
   const [orders, setOrders] = useState([])
   const [toast, setToast] = useState(null)
+  const [loading, setLoading] = useState(true)
   const toastTimer = useRef(null)
 
-  useEffect(() => {
-    return () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current)
-    }
-  }, [])
-
-  function showToast(message, type = 'info') {
+  const showToast = useCallback((message, type = 'info') => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
     setToast({ message, type })
     toastTimer.current = setTimeout(() => setToast(null), 3000)
-  }
+  }, [])
 
-  function handleChangeStock(menuId, delta) {
-    setInventory((prev) =>
-      prev.map((item) => {
-        if (item.menuId !== menuId) return item
-        return { ...item, stock: Math.max(0, item.stock + delta) }
-      }),
-    )
-  }
+  const loadMenus = useCallback(async () => {
+    const data = await fetchMenus()
+    setMenus(data)
+    setInventory(toInventory(data))
+    return data
+  }, [])
 
-  function handleSubmitOrder(cartItems) {
-    const validation = validateOrderStock(cartItems, inventory)
-    if (!validation.ok) {
-      return validation
+  const loadOrders = useCallback(async () => {
+    const data = await fetchOrders()
+    setOrders(data.map(normalizeOrder))
+    return data
+  }, [])
+
+  useEffect(() => {
+    async function init() {
+      try {
+        setLoading(true)
+        await Promise.all([loadMenus(), loadOrders()])
+      } catch (err) {
+        showToast(err.message || '데이터를 불러오지 못했습니다.', 'error')
+      } finally {
+        setLoading(false)
+      }
     }
 
-    const newOrder = createOrder(cartItems, nextOrderId++)
-    setInventory((prev) => deductInventory(prev, validation.required))
-    setOrders((prev) => [newOrder, ...prev])
+    init()
 
-    return { ok: true }
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    }
+  }, [loadMenus, loadOrders, showToast])
+
+  useEffect(() => {
+    if (activePage !== 'admin') return
+
+    loadOrders().catch((err) => {
+      showToast(err.message || '주문 목록을 불러오지 못했습니다.', 'error')
+    })
+    loadMenus().catch(() => {})
+  }, [activePage, loadMenus, loadOrders, showToast])
+
+  async function handleChangeStock(menuId, delta) {
+    try {
+      const updated = await updateMenuStock(menuId, delta)
+      setMenus((prev) =>
+        prev.map((menu) =>
+          menu.id === menuId ? { ...menu, stock: updated.stock } : menu,
+        ),
+      )
+      setInventory((prev) =>
+        prev.map((item) =>
+          item.menuId === menuId ? { ...item, stock: updated.stock } : item,
+        ),
+      )
+    } catch (err) {
+      showToast(err.message || '재고 수정에 실패했습니다.', 'error')
+    }
   }
 
-  function handleUpdateOrderStatus(orderId, nextStatus) {
-    setOrders((prev) => updateOrderStatus(prev, orderId, nextStatus))
+  async function handleSubmitOrder(cartItems) {
+    try {
+      const payload = cartItems.map((item) => ({
+        menuId: item.menuId,
+        quantity: item.quantity,
+        optionIds: item.optionIds || [],
+      }))
+
+      await createOrder(payload)
+      await Promise.all([loadMenus(), loadOrders()])
+      return { ok: true }
+    } catch (err) {
+      return {
+        ok: false,
+        message: err.message || '주문에 실패했습니다.',
+      }
+    }
+  }
+
+  async function handleUpdateOrderStatus(orderId, nextStatus) {
+    try {
+      const updated = await updateOrderStatus(orderId, nextStatus)
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === orderId ? normalizeOrder(updated) : order,
+        ),
+      )
+    } catch (err) {
+      showToast(err.message || '주문 상태 변경에 실패했습니다.', 'error')
+    }
   }
 
   return (
@@ -73,8 +135,11 @@ function App() {
         type={toast?.type}
         onClose={() => setToast(null)}
       />
-      {activePage === 'order' ? (
+      {loading ? (
+        <p className="orders-empty">불러오는 중...</p>
+      ) : activePage === 'order' ? (
         <OrderPage
+          menus={menus}
           inventory={inventory}
           onSubmitOrder={handleSubmitOrder}
           onNotify={showToast}

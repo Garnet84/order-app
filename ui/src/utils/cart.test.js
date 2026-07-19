@@ -14,6 +14,7 @@ describe('mergeCartItem', () => {
         menuId: 1,
         name: '아메리카노(ICE)',
         options: ['샷 추가'],
+        optionIds: [1],
         unitPrice: 4500,
         quantity: 1,
       },
@@ -23,6 +24,7 @@ describe('mergeCartItem', () => {
       menuId: 1,
       name: '아메리카노(ICE)',
       options: ['샷 추가'],
+      optionIds: [1],
       unitPrice: 4500,
       quantity: 1,
     })
@@ -37,6 +39,7 @@ describe('mergeCartItem', () => {
         menuId: 1,
         name: '아메리카노(ICE)',
         options: [],
+        optionIds: [],
         unitPrice: 4000,
         quantity: 1,
       },
@@ -46,6 +49,7 @@ describe('mergeCartItem', () => {
       menuId: 1,
       name: '아메리카노(ICE)',
       options: ['샷 추가'],
+      optionIds: [1],
       unitPrice: 4500,
       quantity: 1,
     })
@@ -55,28 +59,28 @@ describe('mergeCartItem', () => {
 })
 
 describe('cart quantity helpers', () => {
-  const cart = [
-    {
-      menuId: 2,
-      name: '아메리카노(HOT)',
-      options: [],
-      unitPrice: 4000,
-      quantity: 2,
-    },
-  ]
+  const item = {
+    menuId: 2,
+    name: '아메리카노(HOT)',
+    options: [],
+    optionIds: [],
+    unitPrice: 4000,
+    quantity: 2,
+  }
+  const cart = [item]
 
   it('수량을 변경한다', () => {
-    const next = updateCartQuantity(cart, 2, [], 3)
+    const next = updateCartQuantity(cart, item, 3)
     expect(next[0].quantity).toBe(3)
   })
 
   it('수량이 0이 되면 항목을 제거한다', () => {
-    const next = updateCartQuantity(cart, 2, [], 0)
+    const next = updateCartQuantity(cart, item, 0)
     expect(next).toHaveLength(0)
   })
 
   it('항목을 삭제한다', () => {
-    const next = removeCartItem(cart, 2, [])
+    const next = removeCartItem(cart, item)
     expect(next).toHaveLength(0)
   })
 
@@ -85,6 +89,6 @@ describe('cart quantity helpers', () => {
   })
 
   it('장바구니 라벨에 x를 사용한다', () => {
-    expect(formatCartLabel(cart[0])).toBe('아메리카노(HOT) x 2')
+    expect(formatCartLabel(item)).toBe('아메리카노(HOT) x 2')
   })
 })

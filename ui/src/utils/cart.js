@@ -1,7 +1,18 @@
-export function sameOptions(a, b) {
+export function sameOptions(a = [], b = []) {
   const left = [...a].sort().join('|')
   const right = [...b].sort().join('|')
   return left === right
+}
+
+export function sameCartItem(a, b) {
+  if (a.menuId !== b.menuId) return false
+  if (a.optionIds && b.optionIds) {
+    return sameOptions(
+      a.optionIds.map(String),
+      b.optionIds.map(String),
+    )
+  }
+  return sameOptions(a.options, b.options)
 }
 
 export function formatCartLabel(item) {
@@ -18,11 +29,7 @@ export function getCartQuantityByMenu(cart, menuId) {
 }
 
 export function mergeCartItem(cart, item) {
-  const index = cart.findIndex(
-    (cartItem) =>
-      cartItem.menuId === item.menuId &&
-      sameOptions(cartItem.options, item.options),
-  )
+  const index = cart.findIndex((cartItem) => sameCartItem(cartItem, item))
 
   if (index === -1) {
     return [...cart, { ...item, quantity: item.quantity ?? 1 }]
@@ -35,25 +42,18 @@ export function mergeCartItem(cart, item) {
   )
 }
 
-export function updateCartQuantity(cart, menuId, options, quantity) {
+export function updateCartQuantity(cart, targetItem, quantity) {
   if (quantity <= 0) {
-    return cart.filter(
-      (item) =>
-        !(item.menuId === menuId && sameOptions(item.options, options)),
-    )
+    return cart.filter((item) => !sameCartItem(item, targetItem))
   }
 
   return cart.map((item) =>
-    item.menuId === menuId && sameOptions(item.options, options)
-      ? { ...item, quantity }
-      : item,
+    sameCartItem(item, targetItem) ? { ...item, quantity } : item,
   )
 }
 
-export function removeCartItem(cart, menuId, options) {
-  return cart.filter(
-    (item) => !(item.menuId === menuId && sameOptions(item.options, options)),
-  )
+export function removeCartItem(cart, targetItem) {
+  return cart.filter((item) => !sameCartItem(item, targetItem))
 }
 
 export function getCartTotal(cart) {

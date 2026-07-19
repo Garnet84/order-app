@@ -1,39 +1,49 @@
 import { useState } from 'react'
 import { formatPrice } from '../data/menus'
+import { getImageUrl } from '../api/client'
 
 function MenuCard({ menu, onAdd, remainingStock }) {
-  const [selectedOptions, setSelectedOptions] = useState([])
+  const [selectedOptionIds, setSelectedOptionIds] = useState([])
   const isSoldOut = remainingStock <= 0
 
-  function toggleOption(optionName) {
-    setSelectedOptions((prev) =>
-      prev.includes(optionName)
-        ? prev.filter((name) => name !== optionName)
-        : [...prev, optionName],
+  function toggleOption(optionId) {
+    setSelectedOptionIds((prev) =>
+      prev.includes(optionId)
+        ? prev.filter((id) => id !== optionId)
+        : [...prev, optionId],
     )
   }
 
   function handleAdd() {
     if (isSoldOut) return
 
-    const optionExtra = menu.options
-      .filter((option) => selectedOptions.includes(option.name))
-      .reduce((sum, option) => sum + option.price, 0)
+    const selectedOptions = menu.options.filter((option) =>
+      selectedOptionIds.includes(option.id),
+    )
+    const optionExtra = selectedOptions.reduce(
+      (sum, option) => sum + option.price,
+      0,
+    )
 
     onAdd({
       menuId: menu.id,
       name: menu.name,
-      options: [...selectedOptions].sort(),
+      options: selectedOptions.map((option) => option.name).sort(),
+      optionIds: [...selectedOptionIds].sort((a, b) => a - b),
       unitPrice: menu.price + optionExtra,
       quantity: 1,
     })
-    setSelectedOptions([])
+    setSelectedOptionIds([])
   }
 
   return (
     <article className={`menu-card${isSoldOut ? ' sold-out' : ''}`}>
       <div className="menu-image-wrap">
-        <img className="menu-image" src={menu.image} alt={menu.name} />
+        <img
+          className="menu-image"
+          src={getImageUrl(menu.imageUrl || menu.image)}
+          alt={menu.name}
+        />
         {isSoldOut && <span className="sold-out-badge">품절</span>}
       </div>
       <h3 className="menu-name">{menu.name}</h3>
@@ -41,11 +51,11 @@ function MenuCard({ menu, onAdd, remainingStock }) {
       <p className="menu-description">{menu.description}</p>
       <div className="menu-options">
         {menu.options.map((option) => (
-          <label key={option.name} className="option-label">
+          <label key={option.id} className="option-label">
             <input
               type="checkbox"
-              checked={selectedOptions.includes(option.name)}
-              onChange={() => toggleOption(option.name)}
+              checked={selectedOptionIds.includes(option.id)}
+              onChange={() => toggleOption(option.id)}
               disabled={isSoldOut}
             />
             <span>

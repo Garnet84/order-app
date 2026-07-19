@@ -10,9 +10,11 @@ export function formatOrderDate(date) {
 export function formatOrderItems(items) {
   return items
     .map((item) => {
+      const name = item.name || item.menuName
+      const optionsList = item.options || []
       const options =
-        item.options.length > 0 ? ` (${item.options.join(', ')})` : ''
-      return `${item.name}${options} x ${item.quantity}`
+        optionsList.length > 0 ? ` (${optionsList.join(', ')})` : ''
+      return `${name}${options} x ${item.quantity}`
     })
     .join(', ')
 }
